@@ -229,7 +229,7 @@ final class NativeVoiceAudioController {
 }
 
 // MARK: - Main Application Delegate
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
     private var panel: NotchPanel!
     private var webView: NotchWebView!
     private var statusItem: NSStatusItem!
@@ -563,6 +563,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         webView = NotchWebView(frame: NSRect(x: 0, y: 0, width: panelWidth, height: panelHeight), configuration: config)
         webView.uiDelegate = self
+        webView.navigationDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
         webView.allowsMagnification = false
 
@@ -574,14 +575,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             webView.load(URLRequest(url: url))
         }
 
-        let notchGeo = detectHardwareNotchGeometry(for: screen)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
-            self?.sendCommandToWeb([
-                "action": "setNotchGeometry",
-                "notchWidth": Int(notchGeo.width),
-                "notchHeight": Int(notchGeo.height)
-            ])
+            self?.sendNotchGeometryToWeb()
         }
+    }
+
+    /// Sends the measured hardware notch geometry to the web UI.
+    /// Called after the page finishes loading (the fixed delay above can fire before
+    /// window.__notchCommand exists) and whenever the screen configuration changes.
+    private func sendNotchGeometryToWeb() {
+        guard let screen = primaryMacScreen() else { return }
+        let notchGeo = detectHardwareNotchGeometry(for: screen)
+        sendCommandToWeb([
+            "action": "setNotchGeometry",
+            "notchWidth": Int(notchGeo.width.rounded()),
+            "notchHeight": Int(notchGeo.height.rounded())
+        ])
+    }
+
+    // MARK: - WKNavigationDelegate
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        sendNotchGeometryToWeb()
     }
 
     @objc private func repositionNotchPanel() {
@@ -593,6 +607,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             height: panelHeight
         )
         panel.setFrame(frame, display: true)
+        sendNotchGeometryToWeb()
     }
 
     // MARK: - Surgical Hit-Testing & Cursor Gaze Monitors
