@@ -50,7 +50,8 @@ body.browser-preview {
   position: relative;
   pointer-events: auto;
   background: var(--pouch-bg);
-  width: 212px;
+  /* Never narrower than the detected hardware notch (e.g. 281pt on some scaled displays). */
+  width: max(212px, var(--notch-width));
   height: calc(var(--notch-height) + 24px);
   border-radius: 0 0 18px 18px;
   box-shadow:
@@ -68,7 +69,7 @@ body.browser-preview {
 }
 
 .notch-pouch[data-expanded="true"] {
-  width: 268px;
+  width: max(268px, calc(var(--notch-width) + 40px));
   height: 244px;
   border-radius: 0 0 34px 34px;
   box-shadow:
